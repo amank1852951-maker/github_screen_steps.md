@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Premium Quiz · टूर्नामेंट लाइव</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: "Inter", sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: radial-gradient(circle at top, #281963 0%, #120b2e 55%, #090517 100%);
+      color: #ffffff;
+    }
+
+    .page-shell {
+      width: 100%;
+      max-width: 100%;
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-box {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .glass-card {
+      width: 100%;
+      background: rgba(24, 15, 58, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-main {
+      width: 100%;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-weight: 800;
+      font-size: 13px;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .btn-main:active {
+      transform: scale(0.98);
+    }
+
+    .toast-msg {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 440px;
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid #ffd75e;
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      z-index: 9999;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <div id="root" class="app-box"></div>
+  </div>
+  <div id="toast" class="toast-msg hidden"></div>
+
+  <script>
+    // मुख्य UPI ID, Instagram ID, WhatsApp नंबर और Admin PIN
+    const UPI_ID = "9135382402@ibl";
+    const INSTAGRAM_ID = "pritam_here_10";
+    const WHATSAPP_NUMBER = "919631639997";
+    const ADMIN_PIN = "9135";
+
+    // 5 लाइव टूर्नामेंट टाइम स्लॉट
+    const SLOTS = [
+      { code: "9001", label: "सुबह 9:00 AM", fee: 10, p1: 55, p2: 40, p3: 25 },
+      { code: "1202", label: "दोपहर 12:00 PM", fee: 15, p1: 65, p2: 45, p3: 30 },
+      { code: "3003", label: "दोपहर 3:00 PM", fee: 15, p1: 65, p2: 45, p3: 30 },
+      { code: "6004", label: "शाम 6:00 PM", fee: 20, p1: 80, p2: 55, p3: 35 },
+      { code: "9005", label: "रात 9:00 PM", fee: 25, p1: 100, p2: 70, p3: 45 }
+    ];
+
+    // लाइव मैच के लिए समय विकल्प (2 घंटा, 2 घंटा 30 मिनट, 3 घंटा)
+    const DURATIONS = [
+      { id: "2h", label: "2 घंटा", seconds: 2 * 3600 },
+      { id: "2h30m", label: "2 घंटा 30 मिनट", seconds: 2 * 3600 + 30 * 60 },
+      { id: "3h", label: "3 घंटा", seconds: 3 * 3600 }
+    ];
+
+    // प्रश्न बैंक (फ़्री टेस्ट के लिए 35 प्रश्न, लाइव टेस्ट के लिए 300 प्रश्न)
+    const SAMPLE_BANK = [
+      {
+        q: "प्रकाश संश्लेषण के लिए पौधों को मुख्य रूप से किस गैस की आवश्यकता होती है?",
+        opts: ["कार्बन डाइऑक्साइड (CO₂)", "नाइट्रोजन (N₂)", "आर्गन (Ar)", "हीलियम (He)"],
+        ans: 0
+      },
+      {
+        q: "भारत की राजधानी कहाँ स्थित है?",
+        opts: ["मुंबई", "नई दिल्ली", "कोलकाता", "चेन्नई"],
+        ans: 1
+      },
+      {
+        q: "जल का रासायनिक सूत्र क्या है?",
+        opts: ["CO₂", "NaCl", "H₂O", "O₃"],
+        ans: 2
+      },
+      {
+        q: "समकोण त्रिभुज में 90° के सामने वाली भुजा को क्या कहते हैं?",
+        opts: ["आधार", "लंब", "कर्ण", "माध्यिका"],
+        ans: 2
+      },
+      {
+        q: "पृथ्वी पर सबसे बड़ा महासागर कौन-सा है?",
+        opts: ["हिंद महासागर", "प्रशांत महासागर", "अटलांटिक महासागर", "आर्कटिक महासागर"],
+        ans: 1
+      }
+    ];
+
+    // ऐप की वर्तमान स्थिति (State)
+    const state = {
+      screen: "home", // "home" | "free" | "live" | "quiz" | "result"
+      modeType: "live", // "live" | "free"
+      selectedClass: "12th", // "12th" | "10th"
+      slotIdx: 0,
+      durationId: "2h30m",
+      statusByCode: {}, // "unpaid" | "pending" | "received"
+      utrByCode: {},
+      deviceId: "DEV-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+      scriptUrl: "",
+      adminOpen: false,
+      adminTapCount: 0,
+      lastAdminTapTime: 0,
+      pinInput: "",
+      utrDraft: "",
+      passDraft: "",
+      qIndex: 0,
+      score: 0,
+      wrong: 0,
+      remainingSeconds: 2 * 3600 + 30 * 60
+    };
+
+    const rootEl = document.getElementById("root");
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    let quizTimerInterval = null;
+
+    // स्क्रीन पर छोटा नोटिफ़िकेशन दिखाने का फ़ंक्शन
+    function showToast(message) {
+      if (!toastEl) return;
+      toastEl.textContent = message;
+      toastEl.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add("hidden");
+      }, 3200);
+    }
+
+    // सेकंड को HH:MM:SS टाइम में बदलने का फ़ंक्शन
+    function formatClock(totalSecs) {
+      const safe = Math.max(0, Number(totalSecs) || 0);
+      const hrs = Math.floor(safe / 3600);
+      const mins = Math.floor((safe % 3600) / 60);
+      const secs = safe % 60;
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+    }
+
+    // चुनी गई अवधि के हिसाब से कुल सेकंड निकालना
+    function getDurationSecondsById(id) {
+      const found = DURATIONS.find((d) => d.id === id);
+      return found ? found.seconds : 2 * 3600 + 30 * 60;
+    }
+
+    // लाइव टाइमर रोकना
+    function stopLiveCountdown() {
+      if (quizTimerInterval) {
+        clearInterval(quizTimerInterval);
+        quizTimerInterval = null;
+      }
+    }
+
+    // लाइव टाइमर शुरू करना
+    function startLiveCountdown(initialSeconds) {
+      stopLiveCountdown();
+      state.remainingSeconds = initialSeconds;
+      quizTimerInterval = setInterval(() => {
+        if (state.screen !== "quiz") {
+          stopLiveCountdown();
+          return;
+        }
+        if (state.remainingSeconds <= 1) {
+          state.remainingSeconds = 0;
+          stopLiveCountdown();
+          state.screen = "result";
+          showToast("⏰ समय समाप्त हो गया! आपका फाइनल स्कोर तैयार है।");
+          render();
+          return;
+        }
+        state.remainingSeconds -= 1;
+        const clockEl = document.getElementById("liveClockValue");
+        if (clockEl) {
+          clockEl.textContent = formatClock(state.remainingSeconds);
+        }
+      }, 1000);
+    }
+
+    // राशि के अनुसार UPI QR कोड इमेज URL बनाना
+    function getQrImageUrl(amount) {
+      const upiLink = encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=PremiumQuiz&am=${amount}&cu=INR`);
+      return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${upiLink}`;
+    }
+
+    // मोड (फ़्री 35 या लाइव 300) और क्लास (10th / 12th) के अनुसार प्रश्न तैयार करना
+    function getQuestionsForSession(mode, cls) {
+      const totalCount = mode === "free" ? 35 : 300;
+      return Array.from({ length: totalCount }, (_, i) => {
+        const item = SAMPLE_BANK[i % SAMPLE_BANK.length];
+        return {
+          q: `[${cls} · ${mode === "free" ? "फ़्री" : "लाइव"}] प्रश्न ${i + 1}/${totalCount}: ${item.q}`,
+          opts: item.opts,
+          ans: item.ans
+        };
+      });
+    }
+
+    // मुख्य रेंडर फ़ंक्शन (सुरक्षित try/catch के साथ)
+    function render() {
+      try {
+        if (state.screen !== "quiz") {
+          stopLiveCountdown();
+        }
+        if (state.screen === "home") {
+          renderHomeScreen();
+        } else if (state.screen === "free") {
+          renderFreeTestScreen();
+        } else if (state.screen === "quiz") {
+          renderQuizScreen();
+        } else if (state.screen === "result") {
+          renderResultScreen();
+        } else {
+          renderLiveScreen();
+        }
+      } catch (err) {
+        rootEl.innerHTML = `
+          <div class="glass-card text-center space-y-2">
+            <div class="text-sm font-extrabold text-amber-300">स्क्रीन रीलोड करने की ज़रूरत है</div>
+            <button type="button" id="retryBtn" class="btn-main bg-rose-600">फिर से खोलें</button>
+          </div>
+        `;
+        const retryBtn = document.getElementById("retryBtn");
+        if (retryBtn) {
+          retryBtn.addEventListener("click", () => {
+            state.screen = "home";
+            render();
+          });
+        }
+      }
+    }
+
+    // शुरुआती होम स्क्रीन: जॉइन लाइव टेस्ट, Instagram, WhatsApp और फ़्री टेस्ट
+    function renderHomeScreen() {
+      rootEl.innerHTML = `
+        <div class="glass-card text-center space-y-1.5">
+          <div class="text-xs font-bold text-[#ffd75e]">✦ Premium Quiz · 10th & 12th</div>
+          <h1 class="text-lg font-black text-white">स्वागत है</h1>
+          <p class="text-xs text-[#cbd5e1]">नीचे से अपना विकल्प चुनें</p>
+        </div>
+
+        <div class="glass-card space-y-2.5">
+          <button type="button" id="homeJoinLiveBtn" class="btn-main bg-rose-600 mb-0 py-3.5 text-sm">
+            🔥 जॉइन लाइव टेस्ट (12th / 10th)
+          </button>
+
+          <a
+            href="https://instagram.com/${INSTAGRAM_ID}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-main bg-pink-600 mb-0 py-3 text-center block no-underline"
+          >
+            📸 Instagram (@${INSTAGRAM_ID})
+          </a>
+
+          <a
+            href="https://wa.me/${WHATSAPP_NUMBER}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn-main bg-emerald-600 mb-0 py-3 text-center block no-underline"
+          >
+            💬 WhatsApp (+91 9631639997)
+          </a>
+
+          <button type="button" id="homeFreeTestBtn" class="btn-main bg-amber-500 text-slate-950 mb-0 py-3.5 text-sm">
+            🆓 फ़्री टेस्ट (35 सवाल · 10th & 12th)
+          </button>
+        </div>
+      `;
+
+      const homeJoinLiveBtn = document.getElementById("homeJoinLiveBtn");
+      if (homeJoinLiveBtn) {
+        homeJoinLiveBtn.addEventListener("click", () => {
+          state.modeType = "live";
+          state.screen = "live";
+          render();
+        });
+      }
+
+      const homeFreeTestBtn = document.getElementById("homeFreeTestBtn");
+      if (homeFreeTestBtn) {
+        homeFreeTestBtn.addEventListener("click", () => {
+          state.modeType = "free";
+          state.screen = "free";
+          render();
+        });
+      }
+    }
+
+    // फ़्री टेस्ट स्क्रीन (10th और 12th क्लास · 35 सवाल)
+    function renderFreeTestScreen() {
+      rootEl.innerHTML = `
+        <div class="glass-card flex items-center justify-between gap-2 py-3">
+          <button type="button" id="freeBackHomeBtn" class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-extrabold text-white border border-white/15 cursor-pointer">
+            ← वापस
+          </button>
+          <div class="text-xs font-black text-[#ffd75e]">🆓 फ़्री टेस्ट · 35 सवाल</div>
+        </div>
+
+        <div class="glass-card space-y-3">
+          <div class="text-sm font-black text-white">क्लास चुनें (35 सवाल)</div>
+
+          <button
+            type="button"
+            data-free-class="12th"
+            class="btn-main mb-0 py-3.5 text-left px-4 ${
+              state.selectedClass === "12th" ? "bg-amber-500 text-slate-950" : "bg-white/10 text-white"
+            }"
+          >
+            📘 12th क्लास फ़्री टेस्ट (35 सवाल)
+          </button>
+
+          <button
+            type="button"
+            data-free-class="10th"
+            class="btn-main mb-0 py-3.5 text-left px-4 ${
+              state.selectedClass === "10th" ? "bg-amber-500 text-slate-950" : "bg-white/10 text-white"
+            }"
+          >
+            📗 10th क्लास फ़्री टेस्ट (35 सवाल)
+          </button>
+
+          <button type="button" id="startFreeNowBtn" class="btn-main bg-emerald-600 mb-0 py-3.5 text-sm">
+            ▶ ${state.selectedClass} फ़्री टेस्ट शुरू करें (35 सवाल)
+          </button>
+        </div>
+      `;
+
+      const freeBackHomeBtn = document.getElementById("freeBackHomeBtn");
+      if (freeBackHomeBtn) {
+        freeBackHomeBtn.addEventListener("click", () => {
+          state.screen = "home";
+          render();
+        });
+      }
+
+      rootEl.querySelectorAll("[data-free-class]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedClass = btn.getAttribute("data-free-class") || "12th";
+          render();
+        });
+      });
+
+      const startFreeNowBtn = document.getElementById("startFreeNowBtn");
+      if (startFreeNowBtn) {
+        startFreeNowBtn.addEventListener("click", () => {
+          state.modeType = "free";
+          state.qIndex = 0;
+          state.score = 0;
+          state.wrong = 0;
+          state.screen = "quiz";
+          render();
+          startLiveCountdown(35 * 60);
+        });
+      }
+    }
+
+    // लाइव टेस्ट स्क्रीन (ऊपर 12th, नीचे 10th, स्लॉट, UTR पेमेंट और 3-टैप Admin)
+    function renderLiveScreen() {
+      const slot = SLOTS[state.slotIdx] || SLOTS[0];
+      const st = state.statusByCode[slot.code] || "unpaid";
+      const utr = state.utrByCode[slot.code] || "";
+      const entryCode = utr ? `PQ-${slot.code}-${utr.slice(-4)}` : `PQ-${slot.code}-1001`;
+      const durObj = DURATIONS.find((d) => d.id === state.durationId) || DURATIONS[1];
+
+      rootEl.innerHTML = `
+        <div class="glass-card flex items-center justify-between gap-2 py-3">
+          <button type="button" id="liveBackHomeBtn" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-extrabold text-white border border-white/15 cursor-pointer">
+            ← होम
+          </button>
+          <div class="text-xs sm:text-sm font-black text-white">✦ लाइव टेस्ट (${state.selectedClass})</div>
+          <button
+            type="button"
+            id="toggleAdminBtn"
+            class="px-3 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer ${
+              state.adminOpen
+                ? "bg-amber-400 text-slate-950 border-amber-200"
+                : "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+            }"
+          >
+            ${state.adminOpen ? "🔒 बंद" : "🕵️ Admin"}
+          </button>
+        </div>
+
+        <div class="glass-card space-y-2">
+          <div class="text-xs font-extrabold text-[#ffd75e]">क्लास चुनें (लाइव टेस्ट)</div>
+          <button
+            type="button"
+            data-live-class="12th"
+            class="btn-main mb-0 py-3 text-left px-4 ${
+              state.selectedClass === "12th" ? "bg-amber-500 text-slate-950" : "bg-white/10 text-white"
+            }"
+          >
+            📘 12th (ऊपर · 12th क्लास लाइव टेस्ट)
+          </button>
+          <button
+            type="button"
+            data-live-class="10th"
+            class="btn-main mb-0 py-3 text-left px-4 ${
+              state.selectedClass === "10th" ? "bg-amber-500 text-slate-950" : "bg-white/10 text-white"
+            }"
+          >
+            📗 10th (नीचे · 10th क्लास लाइव टेस्ट)
+          </button>
+        </div>
+
+        <div class="glass-card">
+          <div class="text-xs font-extrabold text-[#ffd75e] mb-2">1. स्लॉट चुनें (9 AM – 9 PM)</div>
+          <div class="grid grid-cols-1 gap-2">
+            ${SLOTS.map((s, idx) => {
+              const active = idx === state.slotIdx;
+              const sStatus = state.statusByCode[s.code] || "unpaid";
+              return `
+                <button
+                  type="button"
+                  data-slot-idx="${idx}"
+                  class="w-full rounded-xl p-2.5 text-left border cursor-pointer flex items-center justify-between gap-2 ${
+                    active ? "bg-amber-400/20 border-[#ffd75e]" : "bg-white/5 border-white/15"
+                  }"
+                >
+                  <div>
+                    <div class="text-xs font-extrabold text-white">${s.label} · ₹${s.fee}</div>
+                    <div class="text-[11px] text-[#ffd75e]">प्राइज़: ₹${s.p1} / ₹${s.p2} / ₹${s.p3}</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-black ${
+                    sStatus === "received"
+                      ? "bg-emerald-400 text-slate-950"
+                      : sStatus === "pending"
+                        ? "bg-amber-300 text-slate-950"
+                        : "bg-rose-500 text-white"
+                  }">
+                    ${sStatus === "received" ? `Pass ${s.code}` : sStatus === "pending" ? "Pending" : `Pay ₹${s.fee}`}
+                  </span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="text-xs font-extrabold text-[#ffd75e] mb-2">2. ${slot.label} · पेमेंट व पासवर्ड/कोड</div>
+          <div class="text-[11px] text-[#cbd5e1] mb-2">
+            डिवाइस ID: <b>${state.deviceId}</b> · पासवर्ड केवल इसी डिवाइस/पेमेंट के लिए जारी होगा
+          </div>
+
+          ${
+            st === "received"
+              ? `
+                <div class="rounded-xl bg-emerald-500/20 border border-emerald-400/50 p-3 mb-3 space-y-1.5 text-xs">
+                  <div class="font-black text-emerald-300 text-sm">✅ पेमेंट कन्फ़र्म! (UTR: ${utr || "कन्फ़र्म"})</div>
+                  <div class="flex justify-between items-center bg-black/40 rounded-lg px-3 py-2">
+                    <span>🔑 रूम पासवर्ड:</span>
+                    <span class="text-base font-black text-[#ffd75e]">${slot.code}</span>
+                  </div>
+                  <div class="flex justify-between items-center bg-black/40 rounded-lg px-3 py-2">
+                    <span>🎟️ एंट्री कोड:</span>
+                    <span class="font-black text-cyan-300">${entryCode}</span>
+                  </div>
+                  <button type="button" id="resetSlotBtn" class="btn-main bg-white/10 mt-2">
+                    🔄 नया पेमेंट टेस्ट करें
+                  </button>
+                </div>
+              `
+              : st === "pending"
+                ? `
+                  <div class="rounded-xl bg-amber-400/15 border border-amber-300/50 p-3 mb-3 space-y-2 text-xs">
+                    <div class="font-extrabold text-amber-300">⏳ UTR (${utr}) दर्ज — खाते में पैसा आने की पुष्टि बाकी है</div>
+                    <div class="text-[#e2e8f0]">पैसा आते ही Admin पर 3 बार टैप करके कन्फ़र्म करें।</div>
+                    <button type="button" id="resetSlotBtn" class="btn-main bg-white/10">
+                      ✕ दूसरा UTR डालें
+                    </button>
+                  </div>
+                `
+                : `
+                  <div class="rounded-xl bg-black/35 border border-white/15 p-3 mb-3 text-center space-y-2">
+                    <div class="text-xs font-bold text-[#ffd75e]">UPI: ${UPI_ID} · राशि: ₹${slot.fee}</div>
+                    <img
+                      src="${getQrImageUrl(slot.fee)}"
+                      alt="UPI QR"
+                      onerror="this.onerror=null;this.src='https://placehold.co/160x160/180f3a/ffd75e?text=QR+Code';"
+                      class="w-36 h-36 mx-auto rounded-xl bg-white p-1"
+                    />
+                  </div>
+                  <input
+                    id="utrField"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="12"
+                    value="${state.utrDraft}"
+                    placeholder="12 अंकों का UTR नंबर डालें"
+                    class="w-full rounded-xl bg-[#0e0924] border border-white/20 px-3 py-2.5 text-sm text-white mb-2"
+                  />
+                  <button type="button" id="submitUtrBtn" class="btn-main bg-rose-600 mb-3">
+                    🔍 ₹${slot.fee} UTR सबमिट करें
+                  </button>
+                `
+          }
+
+          <input
+            id="passField"
+            type="text"
+            maxlength="4"
+            value="${st === "received" ? slot.code : state.passDraft}"
+            placeholder="रूम पासवर्ड डालें (जैसे ${slot.code})"
+            class="w-full rounded-xl bg-[#0e0924] border border-white/20 px-3 py-2.5 text-sm text-white mb-2"
+          />
+
+          <div class="flex gap-2 mb-3">
+            ${DURATIONS.map((d) => `
+              <button
+                type="button"
+                data-dur="${d.id}"
+                class="flex-1 rounded-xl py-2 px-2 text-[11px] font-extrabold border cursor-pointer ${
+                  d.id === state.durationId
+                    ? "bg-amber-400/25 border-[#ffd75e] text-[#ffd75e]"
+                    : "bg-white/5 border-white/15 text-white"
+                }"
+              >
+                ${d.label}
+              </button>
+            `).join("")}
+          </div>
+
+          <button type="button" id="startQuizBtn" class="btn-main bg-amber-500 text-slate-950">
+            🚀 ${state.selectedClass} लाइव क्विज़ शुरू करें (${durObj.label} · 300 प्रश्न)
+          </button>
+        </div>
+
+        ${
+          state.adminOpen
+            ? `
+              <div class="glass-card border-amber-300/50 space-y-2.5">
+                <div class="text-xs font-black text-[#ffd75e]">🕵️ Admin नियंत्रण (${slot.label} · ${state.deviceId})</div>
+                <input
+                  id="pinField"
+                  type="password"
+                  inputmode="numeric"
+                  maxlength="6"
+                  value="${state.pinInput}"
+                  placeholder="Admin PIN डालें (9135)"
+                  class="w-full rounded-xl bg-[#0e0924] border border-white/20 px-3 py-2 text-sm text-white"
+                />
+                <button type="button" id="approveNowBtn" class="btn-main bg-emerald-600 mb-0">
+                  ✅ हाँ, पैसा आ गया — पासवर्ड (${slot.code}) व कोड जारी करें
+                </button>
+              </div>
+            `
+            : ""
+        }
+      `;
+
+      const liveBackHomeBtn = document.getElementById("liveBackHomeBtn");
+      if (liveBackHomeBtn) {
+        liveBackHomeBtn.addEventListener("click", () => {
+          state.screen = "home";
+          render();
+        });
+      }
+
+      rootEl.querySelectorAll("[data-live-class]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedClass = btn.getAttribute("data-live-class") || "12th";
+          render();
+        });
+      });
+
+      const toggleAdminBtn = document.getElementById("toggleAdminBtn");
+      if (toggleAdminBtn) {
+        toggleAdminBtn.addEventListener("click", () => {
+          if (state.adminOpen) {
+            state.adminOpen = false;
+            state.adminTapCount = 0;
+            showToast("🔒 Admin बंद कर दिया गया।");
+            render();
+            return;
+          }
+
+          const now = Date.now();
+          if (now - state.lastAdminTapTime > 2200) {
+            state.adminTapCount = 0;
+          }
+          state.lastAdminTapTime = now;
+          state.adminTapCount += 1;
+
+          if (state.adminTapCount >= 3) {
+            state.adminTapCount = 0;
+            state.adminOpen = true;
+            showToast("🕵️ 3 बार टैप करने पर Admin खुल गया!");
+            render();
+          } else {
+            showToast(`🔒 Admin खोलने के लिए ${3 - state.adminTapCount} बार और टैप करें`);
+          }
+        });
+      }
+
+      rootEl.querySelectorAll("[data-slot-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.slotIdx = Number(btn.getAttribute("data-slot-idx")) || 0;
+          state.passDraft = "";
+          render();
+        });
+      });
+
+      rootEl.querySelectorAll("[data-dur]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.durationId = btn.getAttribute("data-dur") || "2h30m";
+          render();
+        });
+      });
+
+      const utrField = document.getElementById("utrField");
+      if (utrField) {
+        utrField.addEventListener("input", (e) => {
+          state.utrDraft = e.target.value.replace(/\D/g, "").slice(0, 12);
+          e.target.value = state.utrDraft;
+        });
+      }
+
+      const submitUtrBtn = document.getElementById("submitUtrBtn");
+      if (submitUtrBtn) {
+        submitUtrBtn.addEventListener("click", () => {
+          if (state.utrDraft.length !== 12) {
+            showToast("❌ कृपया 12 अंकों का UTR नंबर डालें।");
+            return;
+          }
+          state.utrByCode[slot.code] = state.utrDraft;
+          state.statusByCode[slot.code] = "pending";
+          state.utrDraft = "";
+          showToast("⏳ UTR दर्ज हो गया — Admin से पैसा कन्फ़र्म करते ही पासवर्ड मिलेगा।");
+          render();
+        });
+      }
+
+      const resetSlotBtn = document.getElementById("resetSlotBtn");
+      if (resetSlotBtn) {
+        resetSlotBtn.addEventListener("click", () => {
+          delete state.statusByCode[slot.code];
+          delete state.utrByCode[slot.code];
+          state.passDraft = "";
+          showToast("🔄 रीसेट हो गया।");
+          render();
+        });
+      }
+
+      const passField = document.getElementById("passField");
+      if (passField) {
+        passField.addEventListener("input", (e) => {
+          state.passDraft = e.target.value.trim();
+        });
+      }
+
+      const startQuizBtn = document.getElementById("startQuizBtn");
+      if (startQuizBtn) {
+        startQuizBtn.addEventListener("click", () => {
+          const enteredPass = (passField ? passField.value : state.passDraft).trim();
+          const currentStatus = state.statusByCode[slot.code] || "unpaid";
+          if (currentStatus !== "received") {
+            showToast("🔒 पहले पेमेंट कन्फ़र्म करें या Admin से पासवर्ड जारी करें।");
+            return;
+          }
+          if (enteredPass !== slot.code) {
+            showToast(`❌ सही पासवर्ड ${slot.code} डालें।`);
+            return;
+          }
+          state.modeType = "live";
+          state.qIndex = 0;
+          state.score = 0;
+          state.wrong = 0;
+          state.screen = "quiz";
+          const sessionSecs = state.slotIdx === 4 ? 3 * 3600 : getDurationSecondsById(state.durationId);
+          render();
+          startLiveCountdown(sessionSecs);
+        });
+      }
+
+      const pinField = document.getElementById("pinField");
+      if (pinField) {
+        pinField.addEventListener("input", (e) => {
+          state.pinInput = e.target.value.trim();
+        });
+      }
+
+      const approveNowBtn = document.getElementById("approveNowBtn");
+      if (approveNowBtn) {
+        approveNowBtn.addEventListener("click", () => {
+          const pinVal = (pinField ? pinField.value : state.pinInput).trim();
+          if (pinVal !== ADMIN_PIN) {
+            showToast("❌ गलत PIN! सही PIN 9135 है।");
+            return;
+          }
+          if (!state.utrByCode[slot.code]) {
+            state.utrByCode[slot.code] = "888877776666";
+          }
+          state.statusByCode[slot.code] = "received";
+          state.passDraft = slot.code;
+          showToast(`✅ पासवर्ड ${slot.code} और एंट्री कोड जारी हुआ!`);
+          render();
+        });
+      }
+    }
+
+    // क्विज़ प्रश्न स्क्रीन (लाइव टाइमर के साथ)
+    function renderQuizScreen() {
+      const bank = getQuestionsForSession(state.modeType, state.selectedClass);
+      const qObj = bank[state.qIndex] || bank[0];
+      rootEl.innerHTML = `
+        <div class="glass-card">
+          <div class="flex items-center justify-between gap-2 text-xs font-bold text-[#ffd75e] mb-2">
+            <span>प्रश्न ${state.qIndex + 1} / ${bank.length}</span>
+            <span class="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-200 font-black">
+              ⏱️ <span id="liveClockValue">${formatClock(state.remainingSeconds)}</span>
+            </span>
+          </div>
+          <div class="text-sm font-extrabold text-white mb-3 leading-relaxed">${qObj.q}</div>
+          <div class="space-y-2">
+            ${qObj.opts.map((opt, idx) => `
+              <button
+                type="button"
+                data-opt-idx="${idx}"
+                class="w-full rounded-xl p-3 text-left text-xs font-bold bg-white/5 border border-white/15 text-white cursor-pointer"
+              >
+                ${String.fromCharCode(65 + idx)}. ${opt}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+        <button type="button" id="finishQuizBtn" class="btn-main bg-rose-600">
+          ⏹️ टेस्ट समाप्त करें व स्कोर देखें
+        </button>
+      `;
+
+      rootEl.querySelectorAll("[data-opt-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const picked = Number(btn.getAttribute("data-opt-idx"));
+          if (picked === qObj.ans) state.score += 1;
+          else state.wrong += 1;
+
+          if (state.qIndex + 1 >= bank.length) {
+            stopLiveCountdown();
+            state.screen = "result";
+          } else {
+            state.qIndex += 1;
+          }
+          render();
+        });
+      });
+
+      const finishQuizBtn = document.getElementById("finishQuizBtn");
+      if (finishQuizBtn) {
+        finishQuizBtn.addEventListener("click", () => {
+          stopLiveCountdown();
+          state.screen = "result";
+          render();
+        });
+      }
+    }
+
+    // फ़ाइनल परिणाम स्क्रीन
+    function renderResultScreen() {
+      const slot = SLOTS[state.slotIdx] || SLOTS[0];
+      const totalQ = state.modeType === "free" ? 35 : 300;
+      rootEl.innerHTML = `
+        <div class="glass-card text-center space-y-2">
+          <div class="text-xs font-bold text-[#ffd75e]">🏆 फाइनल परिणाम (${state.selectedClass} · ${state.modeType === "free" ? "फ़्री टेस्ट" : slot.label})</div>
+          <div class="text-2xl font-black text-white">स्कोर: ${state.score} / ${totalQ}</div>
+          <div class="text-xs text-[#cbd5e1]">सही: ${state.score} · गलत: ${state.wrong}</div>
+          ${
+            state.modeType === "live"
+              ? `
+                <div class="rounded-xl bg-amber-400/15 border border-amber-300/40 p-2.5 text-xs font-bold text-[#ffd75e]">
+                  प्राइज़: 1st ₹${slot.p1} · 2nd ₹${slot.p2} · 3rd ₹${slot.p3}
+                </div>
+              `
+              : ""
+          }
+        </div>
+        <button type="button" id="backLiveBtn" class="btn-main bg-amber-500 text-slate-950">
+          ← वापस होम पेज पर जाएँ
+        </button>
+      `;
+
+      const backLiveBtn = document.getElementById("backLiveBtn");
+      if (backLiveBtn) {
+        backLiveBtn.addEventListener("click", () => {
+          state.screen = "home";
+          render();
+        });
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", render);
+  </script>
+</body>
+</html>
