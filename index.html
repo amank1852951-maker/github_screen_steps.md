@@ -90,13 +90,15 @@
   <div id="toast" class="toast-msg hidden"></div>
 
   <script>
-    // मुख्य UPI ID, Instagram ID, WhatsApp नंबर और Admin PIN
     const UPI_ID = "9135382402@ibl";
     const INSTAGRAM_ID = "pritam_here_10";
     const WHATSAPP_NUMBER = "919631639997";
     const ADMIN_PIN = "9135";
 
-    // 5 लाइव टूर्नामेंट टाइम स्लॉट
+    // लाइव टेस्ट केवल रविवार (0), बुधवार (3) और शुक्रवार (5) को चलेगा
+    const ALLOWED_LIVE_DAYS = [0, 3, 5];
+    const DAY_NAMES_HI = ["रविवार", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार"];
+
     const SLOTS = [
       { code: "9001", label: "सुबह 9:00 AM", fee: 10, p1: 55, p2: 40, p3: 25 },
       { code: "1202", label: "दोपहर 12:00 PM", fee: 15, p1: 65, p2: 45, p3: 30 },
@@ -105,14 +107,12 @@
       { code: "9005", label: "रात 9:00 PM", fee: 25, p1: 100, p2: 70, p3: 45 }
     ];
 
-    // लाइव मैच के लिए समय विकल्प (2 घंटा, 2 घंटा 30 मिनट, 3 घंटा)
     const DURATIONS = [
       { id: "2h", label: "2 घंटा", seconds: 2 * 3600 },
       { id: "2h30m", label: "2 घंटा 30 मिनट", seconds: 2 * 3600 + 30 * 60 },
       { id: "3h", label: "3 घंटा", seconds: 3 * 3600 }
     ];
 
-    // प्रश्न बैंक (फ़्री टेस्ट के लिए 35 प्रश्न, लाइव टेस्ट के लिए 300 प्रश्न)
     const SAMPLE_BANK = [
       {
         q: "प्रकाश संश्लेषण के लिए पौधों को मुख्य रूप से किस गैस की आवश्यकता होती है?",
@@ -141,14 +141,13 @@
       }
     ];
 
-    // ऐप की वर्तमान स्थिति (State)
     const state = {
-      screen: "home", // "home" | "free" | "live" | "quiz" | "result"
-      modeType: "live", // "live" | "free"
-      selectedClass: "12th", // "12th" | "10th"
+      screen: "home",
+      modeType: "live",
+      selectedClass: "12th",
       slotIdx: 0,
       durationId: "2h30m",
-      statusByCode: {}, // "unpaid" | "pending" | "received"
+      statusByCode: {},
       utrByCode: {},
       deviceId: "DEV-" + Math.random().toString(36).slice(2, 8).toUpperCase(),
       scriptUrl: "",
@@ -169,7 +168,15 @@
     let toastTimer = null;
     let quizTimerInterval = null;
 
-    // स्क्रीन पर छोटा नोटिफ़िकेशन दिखाने का फ़ंक्शन
+    function isLiveTestAllowedToday() {
+      const dayNum = new Date().getDay();
+      return ALLOWED_LIVE_DAYS.includes(dayNum);
+    }
+
+    function getTodayDayNameHi() {
+      return DAY_NAMES_HI[new Date().getDay()] || "";
+    }
+
     function showToast(message) {
       if (!toastEl) return;
       toastEl.textContent = message;
@@ -180,7 +187,6 @@
       }, 3200);
     }
 
-    // सेकंड को HH:MM:SS टाइम में बदलने का फ़ंक्शन
     function formatClock(totalSecs) {
       const safe = Math.max(0, Number(totalSecs) || 0);
       const hrs = Math.floor(safe / 3600);
@@ -190,13 +196,11 @@
       return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
     }
 
-    // चुनी गई अवधि के हिसाब से कुल सेकंड निकालना
     function getDurationSecondsById(id) {
       const found = DURATIONS.find((d) => d.id === id);
       return found ? found.seconds : 2 * 3600 + 30 * 60;
     }
 
-    // लाइव टाइमर रोकना
     function stopLiveCountdown() {
       if (quizTimerInterval) {
         clearInterval(quizTimerInterval);
@@ -204,7 +208,6 @@
       }
     }
 
-    // लाइव टाइमर शुरू करना
     function startLiveCountdown(initialSeconds) {
       stopLiveCountdown();
       state.remainingSeconds = initialSeconds;
@@ -229,13 +232,11 @@
       }, 1000);
     }
 
-    // राशि के अनुसार UPI QR कोड इमेज URL बनाना
     function getQrImageUrl(amount) {
       const upiLink = encodeURIComponent(`upi://pay?pa=${UPI_ID}&pn=PremiumQuiz&am=${amount}&cu=INR`);
       return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${upiLink}`;
     }
 
-    // मोड (फ़्री 35 या लाइव 300) और क्लास (10th / 12th) के अनुसार प्रश्न तैयार करना
     function getQuestionsForSession(mode, cls) {
       const totalCount = mode === "free" ? 35 : 300;
       return Array.from({ length: totalCount }, (_, i) => {
@@ -248,7 +249,6 @@
       });
     }
 
-    // मुख्य रेंडर फ़ंक्शन (सुरक्षित try/catch के साथ)
     function render() {
       try {
         if (state.screen !== "quiz") {
@@ -282,18 +282,30 @@
       }
     }
 
-    // शुरुआती होम स्क्रीन: जॉइन लाइव टेस्ट, Instagram, WhatsApp और फ़्री टेस्ट
     function renderHomeScreen() {
+      const liveOpenToday = isLiveTestAllowedToday();
+      const todayName = getTodayDayNameHi();
+
       rootEl.innerHTML = `
         <div class="glass-card text-center space-y-1.5">
           <div class="text-xs font-bold text-[#ffd75e]">✦ Premium Quiz · 10th & 12th</div>
           <h1 class="text-lg font-black text-white">स्वागत है</h1>
-          <p class="text-xs text-[#cbd5e1]">नीचे से अपना विकल्प चुनें</p>
+          <p class="text-xs text-[#cbd5e1]">
+            लाइव टेस्ट: केवल <b>रविवार, बुधवार और शुक्रवार</b> (आज: <b>${todayName}</b>)
+          </p>
         </div>
 
         <div class="glass-card space-y-2.5">
-          <button type="button" id="homeJoinLiveBtn" class="btn-main bg-rose-600 mb-0 py-3.5 text-sm">
-            🔥 जॉइन लाइव टेस्ट (12th / 10th)
+          <button
+            type="button"
+            id="homeJoinLiveBtn"
+            class="btn-main mb-0 py-3.5 text-sm ${liveOpenToday ? "bg-rose-600" : "bg-slate-700 opacity-85"}"
+          >
+            ${
+              liveOpenToday
+                ? "🔥 जॉइन लाइव टेस्ट (12th / 10th · आज चालू)"
+                : `🔒 लाइव टेस्ट (केवल रविवार, बुधवार, शुक्रवार · आज ${todayName})`
+            }
           </button>
 
           <a
@@ -323,6 +335,10 @@
       const homeJoinLiveBtn = document.getElementById("homeJoinLiveBtn");
       if (homeJoinLiveBtn) {
         homeJoinLiveBtn.addEventListener("click", () => {
+          if (!isLiveTestAllowedToday()) {
+            showToast(`🗓️ लाइव टेस्ट केवल रविवार, बुधवार और शुक्रवार को होता है। आज ${getTodayDayNameHi()} है।`);
+            return;
+          }
           state.modeType = "live";
           state.screen = "live";
           render();
@@ -339,7 +355,6 @@
       }
     }
 
-    // फ़्री टेस्ट स्क्रीन (10th और 12th क्लास · 35 सवाल)
     function renderFreeTestScreen() {
       rootEl.innerHTML = `
         <div class="glass-card flex items-center justify-between gap-2 py-3">
@@ -407,13 +422,14 @@
       }
     }
 
-    // लाइव टेस्ट स्क्रीन (ऊपर 12th, नीचे 10th, स्लॉट, UTR पेमेंट और 3-टैप Admin)
     function renderLiveScreen() {
       const slot = SLOTS[state.slotIdx] || SLOTS[0];
       const st = state.statusByCode[slot.code] || "unpaid";
       const utr = state.utrByCode[slot.code] || "";
       const entryCode = utr ? `PQ-${slot.code}-${utr.slice(-4)}` : `PQ-${slot.code}-1001`;
       const durObj = DURATIONS.find((d) => d.id === state.durationId) || DURATIONS[1];
+      const liveOpenToday = isLiveTestAllowedToday();
+      const todayName = getTodayDayNameHi();
 
       rootEl.innerHTML = `
         <div class="glass-card flex items-center justify-between gap-2 py-3">
@@ -432,6 +448,12 @@
           >
             ${state.adminOpen ? "🔒 बंद" : "🕵️ Admin"}
           </button>
+        </div>
+
+        <div class="glass-card py-2.5 text-center text-xs font-bold ${
+          liveOpenToday ? "text-emerald-300 border-emerald-400/40" : "text-amber-300 border-amber-300/40"
+        }">
+          🗓️ लाइव टेस्ट दिन: केवल <b>रविवार, बुधवार और शुक्रवार</b> · आज: <b>${todayName}</b> (${liveOpenToday ? "चालू" : "बंद"})
         </div>
 
         <div class="glass-card space-y-2">
@@ -704,6 +726,10 @@
       const startQuizBtn = document.getElementById("startQuizBtn");
       if (startQuizBtn) {
         startQuizBtn.addEventListener("click", () => {
+          if (!isLiveTestAllowedToday()) {
+            showToast(`🗓️ लाइव टेस्ट केवल रविवार, बुधवार और शुक्रवार को होता है। आज ${getTodayDayNameHi()} है।`);
+            return;
+          }
           const enteredPass = (passField ? passField.value : state.passDraft).trim();
           const currentStatus = state.statusByCode[slot.code] || "unpaid";
           if (currentStatus !== "received") {
@@ -751,7 +777,6 @@
       }
     }
 
-    // क्विज़ प्रश्न स्क्रीन (लाइव टाइमर के साथ)
     function renderQuizScreen() {
       const bank = getQuestionsForSession(state.modeType, state.selectedClass);
       const qObj = bank[state.qIndex] || bank[0];
@@ -807,7 +832,6 @@
       }
     }
 
-    // फ़ाइनल परिणाम स्क्रीन
     function renderResultScreen() {
       const slot = SLOTS[state.slotIdx] || SLOTS[0];
       const totalQ = state.modeType === "free" ? 35 : 300;
